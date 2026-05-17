@@ -58,7 +58,7 @@ local function ensureFlashFrame()
 end
 
 local function isRunAspectKey(key)
-    return key == "AspectCheetah" or key == "AspectPack"
+    return key == "AspectCheetah"
 end
 
 local function shouldFlashRunAspect(activeKey)
@@ -109,11 +109,13 @@ local function updateFlash(activeKey)
 end
 
 local function update()
+    local name, texture, activeKey = findActiveAspect()
+    updateFlash(activeKey)
+
     if not frame then
         return
     end
 
-    local name, texture, activeKey = findActiveAspect()
     if name then
         frame.icon:SetTexture(texture)
         frame.text:SetText(name)
@@ -131,8 +133,6 @@ local function update()
         frame.text:SetText("Aspect")
         frame:Show()
     end
-
-    updateFlash(activeKey)
 end
 
 local function onEvent(_, event, unit)
@@ -163,7 +163,6 @@ function M:OnDisable()
         eventFrame:SetScript("OnEvent", nil)
         eventFrame:UnregisterAllEvents()
     end
-    stopFlash()
     if frame then frame:Hide() end
 end
 
@@ -191,6 +190,39 @@ function M:Test()
     frame.icon:SetTexture(NHC:GetSpellTexture("AspectHawk"))
     frame.text:SetText("Aspect")
     frame:Show()
+end
+
+
+local flashEventFrame
+
+local function updateFlashFromPlayerState()
+    local _, _, activeKey = findActiveAspect()
+    updateFlash(activeKey)
+end
+
+local function onFlashEvent(_, _event, unit)
+    if unit and unit ~= "player" then
+        return
+    end
+    updateFlashFromPlayerState()
+end
+
+local function ensureFlashController()
+    if flashEventFrame then
+        return
+    end
+
+    flashEventFrame = CreateFrame("Frame")
+    flashEventFrame:SetScript("OnEvent", onFlashEvent)
+    flashEventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+    flashEventFrame:RegisterEvent("UNIT_AURA")
+    flashEventFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    flashEventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+end
+
+function NHC:RefreshAspectFlash()
+    ensureFlashController()
+    updateFlashFromPlayerState()
 end
 
 NHC:RegisterModule("AspectTracker", M)

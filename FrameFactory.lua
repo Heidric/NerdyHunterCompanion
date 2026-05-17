@@ -76,10 +76,19 @@ function NHC:RegisterMovableFrame(key, frame)
 end
 
 function NHC:CreateBarFrame(key, title, defaults)
-    local frame = CreateFrame("Frame", "NerdyHunterCompanion_" .. key, UIParent)
-    frame:SetFrameStrata("HIGH")
-    applyBackdrop(frame, 0, 0, 0, 0.68)
-    self:RestoreFramePosition(frame, key, defaults)
+    defaults = defaults or {}
+    local parent = defaults.parent or UIParent
+    local frame = CreateFrame("Frame", "NerdyHunterCompanion_" .. key, parent)
+    frame:SetFrameStrata(defaults.strata or "HIGH")
+    applyBackdrop(frame, 0, 0, 0, defaults.backgroundAlpha or 0.68)
+
+    if defaults.skipRestore then
+        frame:SetWidth(defaults.w or 230)
+        frame:SetHeight(defaults.h or 18)
+        frame:SetPoint(defaults.point or "CENTER", parent, defaults.relativePoint or defaults.point or "CENTER", defaults.x or 0, defaults.y or 0)
+    else
+        self:RestoreFramePosition(frame, key, defaults)
+    end
 
     frame.fill = CreateFrame("Frame", nil, frame)
     frame.fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
@@ -107,20 +116,64 @@ function NHC:CreateBarFrame(key, title, defaults)
         self.fill:SetBackdropColor(r, g, b, a or 0.92)
     end
 
+    function frame:ApplyBarSettings(settings)
+        self.NHC_BarSettings = settings or self.NHC_BarSettings or {}
+        local cfg = self.NHC_BarSettings
+
+        self:SetAlpha(cfg.alpha or 1)
+        self:SetScale(cfg.scale or 1)
+        self:SetWidth(cfg.width or self:GetWidth())
+        self:SetHeight(cfg.height or self:GetHeight())
+        self:SetFrameStrata(cfg.strata or "HIGH")
+        self:SetBackdropColor(0, 0, 0, cfg.backgroundAlpha or 0.68)
+
+        local fontSize = cfg.fontSize or 10
+        local titleFont, _, titleFlags = self.title:GetFont()
+        local valueFont, _, valueFlags = self.value:GetFont()
+        self.title:SetFont(titleFont, fontSize, titleFlags)
+        self.value:SetFont(valueFont, fontSize, valueFlags)
+
+        if cfg.showTitles == false then self.title:Hide() else self.title:Show() end
+        if cfg.showValues == false then self.value:Hide() else self.value:Show() end
+    end
+
+    function frame:SetFillDirection(direction)
+        self.NHC_FillDirection = direction or "LEFT_TO_RIGHT"
+    end
+
     function frame:SetBarValue(remaining, duration, label)
         local width = self:GetWidth() - 4
+        local height = self:GetHeight() - 4
+        local ratio = 0
+        local settings = self.NHC_BarSettings or {}
+
         if duration and duration > 0 then
-            local ratio = remaining / duration
+            ratio = remaining / duration
             if ratio < 0 then ratio = 0 end
             if ratio > 1 then ratio = 1 end
-            self.fill:SetWidth(math.max(1, width * ratio))
-        else
-            self.fill:SetWidth(1)
+            if settings.fillStyle == "ELAPSED" then
+                ratio = 1 - ratio
+            end
         end
+
+        self.fill:ClearAllPoints()
+        if self.NHC_FillDirection == "RIGHT_TO_LEFT" then
+            self.fill:SetPoint("TOPRIGHT", self, "TOPRIGHT", -2, -2)
+            self.fill:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -2, 2)
+        else
+            self.fill:SetPoint("TOPLEFT", self, "TOPLEFT", 2, -2)
+            self.fill:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 2, 2)
+        end
+        self.fill:SetWidth(math.max(1, width * ratio))
+        self.fill:SetHeight(math.max(1, height))
         self.value:SetText(label or "")
     end
 
-    self:RegisterMovableFrame(key, frame)
+    if not defaults.skipRegister then
+        self:RegisterMovableFrame(key, frame)
+    else
+        if frame.NHC_LockText then frame.NHC_LockText:Hide() end
+    end
     return frame
 end
 

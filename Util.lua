@@ -21,13 +21,9 @@ local spellDefinitions = {
     AspectHawk = { id = 13165, fallback = "Aspect of the Hawk" },
     AspectMonkey = { id = 13163, fallback = "Aspect of the Monkey" },
     AspectCheetah = { id = 5118, fallback = "Aspect of the Cheetah" },
-    AspectPack = { id = 13159, fallback = "Aspect of the Pack" },
     AspectBeast = { id = 13161, fallback = "Aspect of the Beast" },
     AspectWild = { id = 20043, fallback = "Aspect of the Wild" },
     AspectViper = { id = 34074, fallback = "Aspect of the Viper" },
-    AspectDragonhawk = { id = 61846, fallback = "Aspect of the Dragonhawk" },
-    AspectFox = { id = nil, fallback = "Aspect of the Fox" },
-    AspectWolf = { id = nil, fallback = "Aspect of the Wolf" },
 }
 
 function NHC:Print(message, r, g, b)
@@ -110,15 +106,11 @@ function NHC:BuildSpellCache()
             self:GetSpellName("ScareBeast"),
         },
         aspects = {
-            { key = "AspectDragonhawk", name = self:GetSpellName("AspectDragonhawk"), texture = self:GetSpellTexture("AspectDragonhawk") },
             { key = "AspectHawk", name = self:GetSpellName("AspectHawk"), texture = self:GetSpellTexture("AspectHawk") },
             { key = "AspectViper", name = self:GetSpellName("AspectViper"), texture = self:GetSpellTexture("AspectViper") },
-            { key = "AspectFox", name = self:GetSpellName("AspectFox"), texture = self:GetSpellTexture("AspectFox") },
-            { key = "AspectWolf", name = self:GetSpellName("AspectWolf"), texture = self:GetSpellTexture("AspectWolf") },
             { key = "AspectBeast", name = self:GetSpellName("AspectBeast"), texture = self:GetSpellTexture("AspectBeast") },
             { key = "AspectMonkey", name = self:GetSpellName("AspectMonkey"), texture = self:GetSpellTexture("AspectMonkey") },
             { key = "AspectCheetah", name = self:GetSpellName("AspectCheetah"), texture = self:GetSpellTexture("AspectCheetah") },
-            { key = "AspectPack", name = self:GetSpellName("AspectPack"), texture = self:GetSpellTexture("AspectPack") },
             { key = "AspectWild", name = self:GetSpellName("AspectWild"), texture = self:GetSpellTexture("AspectWild") },
         },
         trueshotAura = self:GetSpellName("TrueshotAura"),

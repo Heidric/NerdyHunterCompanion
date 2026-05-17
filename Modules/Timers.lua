@@ -2,6 +2,7 @@ local NHC = NerdyHunterCompanion
 local M = {}
 
 local frame
+local timerGroup
 local rangedBar
 local meleeBar
 
@@ -36,6 +37,12 @@ local swordSpecProcPending = false
 
 local function now()
     return GetTime()
+end
+
+local function clamp(value, minValue, maxValue)
+    if value < minValue then return minValue end
+    if value > maxValue then return maxValue end
+    return value
 end
 
 local function getPlayerGUID()
@@ -82,12 +89,23 @@ local function getMeleeDuration()
     return mainSpeed
 end
 
+local function getTimerSettings()
+    return NHC.db and NHC.db.timers or NHC.defaults.timers
+end
+
+local function getColor(color, fallback)
+    if type(color) == "table" then
+        return color[1] or fallback[1], color[2] or fallback[2], color[3] or fallback[3], color[4] or fallback[4]
+    end
+    return fallback[1], fallback[2], fallback[3], fallback[4]
+end
+
 local function startRangedSwing(startTime, source)
     local resetAt = startTime or now()
     local resetSource = source or "unknown"
 
     if resetSource == "combatlog" and ranged.lastSpellcastResetAt > 0 then
-        local fallbackWindow = NHC.db.timers.rangedCombatLogFallbackWindow or 0.75
+        local fallbackWindow = getTimerSettings().rangedCombatLogFallbackWindow or 0.75
         if resetAt - ranged.lastSpellcastResetAt <= fallbackWindow then
             NHC:Debug("Ignored ranged combat-log fallback after Auto Shot spellcast.")
             return
@@ -182,15 +200,77 @@ local function isCycleFresh(state, currentTime)
     return state.active and state.nextAt > 0 and (state.nextAt - currentTime) > 0
 end
 
+local function applyTimerLayout()
+    if not timerGroup or not rangedBar or not meleeBar or not NHC.db then
+        return
+    end
+
+    local cfg = getTimerSettings()
+    local width = clamp(cfg.width or 230, 90, 600)
+    local height = clamp(cfg.height or 18, 8, 80)
+    local spacing = clamp(cfg.spacing or 6, 0, 80)
+    local layout = cfg.layout or "STACKED"
+
+    timerGroup:SetScale(cfg.scale or 1)
+    timerGroup:SetAlpha(cfg.alpha or 1)
+    timerGroup:SetFrameStrata("HIGH")
+
+    rangedBar:ClearAllPoints()
+    meleeBar:ClearAllPoints()
+    rangedBar:SetWidth(width)
+    rangedBar:SetHeight(height)
+    meleeBar:SetWidth(width)
+    meleeBar:SetHeight(height)
+
+    if layout == "CENTERED" then
+        timerGroup:SetWidth(width * 2 + spacing)
+        timerGroup:SetHeight(height)
+        rangedBar:SetPoint("RIGHT", timerGroup, "CENTER", -spacing / 2, 0)
+        meleeBar:SetPoint("LEFT", timerGroup, "CENTER", spacing / 2, 0)
+        rangedBar:SetFillDirection("RIGHT_TO_LEFT")
+        meleeBar:SetFillDirection("LEFT_TO_RIGHT")
+    elseif layout == "ROW" then
+        timerGroup:SetWidth(width * 2 + spacing)
+        timerGroup:SetHeight(height)
+        rangedBar:SetPoint("LEFT", timerGroup, "LEFT", 0, 0)
+        meleeBar:SetPoint("LEFT", rangedBar, "RIGHT", spacing, 0)
+        rangedBar:SetFillDirection(cfg.ranged.fillDirection or "LEFT_TO_RIGHT")
+        meleeBar:SetFillDirection(cfg.melee.fillDirection or "LEFT_TO_RIGHT")
+    else
+        timerGroup:SetWidth(width)
+        timerGroup:SetHeight(height * 2 + spacing)
+        rangedBar:SetPoint("TOP", timerGroup, "TOP", 0, 0)
+        meleeBar:SetPoint("TOP", rangedBar, "BOTTOM", 0, -spacing)
+        rangedBar:SetFillDirection(cfg.ranged.fillDirection or "LEFT_TO_RIGHT")
+        meleeBar:SetFillDirection(cfg.melee.fillDirection or "LEFT_TO_RIGHT")
+    end
+
+    local commonBarSettings = {
+        alpha = 1,
+        scale = 1,
+        width = width,
+        height = height,
+        backgroundAlpha = cfg.backgroundAlpha or 0.68,
+        fontSize = cfg.fontSize or 10,
+        showTitles = cfg.showTitles,
+        showValues = cfg.showValues,
+        fillStyle = cfg.fillStyle or "REMAINING",
+    }
+
+    rangedBar:ApplyBarSettings(commonBarSettings)
+    meleeBar:ApplyBarSettings(commonBarSettings)
+end
+
 local function renderRanged(currentTime)
     if not rangedBar then
         return
     end
 
-    local shouldShow = NHC.db.timers.rangedVisible
+    local cfg = getTimerSettings()
+    local shouldShow = cfg.rangedVisible
         and (ranged.active or ranged.modeActive or not NHC.db.locked)
 
-    if NHC.db.timers.hideOutOfCombat
+    if cfg.hideOutOfCombat
         and NHC.db.locked
         and not UnitAffectingCombat("player")
         and not ranged.modeActive
@@ -214,8 +294,13 @@ local function renderRanged(currentTime)
         label = "READY"
     end
 
-    rangedBar:SetBarColor(0.15, 0.55, 0.95, 0.92)
-    rangedBar.title:SetText("Ranged Auto")
+    if cfg.showReadyState == false and label == "READY" then
+        label = ""
+    end
+
+    local r, g, b, a = getColor(cfg.ranged.color, NHC.defaults.timers.ranged.color)
+    rangedBar:SetBarColor(r, g, b, a)
+    rangedBar.title:SetText(cfg.ranged.title or "Ranged Auto")
     rangedBar:SetBarValue(remaining, ranged.duration, label)
     showOrHideBar(rangedBar, true)
 end
@@ -225,10 +310,11 @@ local function renderMelee(currentTime)
         return
     end
 
-    local shouldShow = NHC.db.timers.meleeVisible
+    local cfg = getTimerSettings()
+    local shouldShow = cfg.meleeVisible
         and (melee.active or melee.modeActive or not NHC.db.locked)
 
-    if NHC.db.timers.hideOutOfCombat
+    if cfg.hideOutOfCombat
         and NHC.db.locked
         and not UnitAffectingCombat("player")
         and not melee.modeActive
@@ -254,21 +340,24 @@ local function renderMelee(currentTime)
         label = "READY"
     end
 
+    local r, g, b, a = getColor(cfg.melee.color, NHC.defaults.timers.melee.color)
+
     if ranged.active and melee.active then
-        if remaining <= NHC.db.timers.meleeWeaveReadyWindow and rangedRemaining >= NHC.db.timers.meleeWeaveSafetyWindow then
-            meleeBar:SetBarColor(0.1, 0.85, 0.2, 0.95)
+        if remaining <= cfg.meleeWeaveReadyWindow and rangedRemaining >= cfg.meleeWeaveSafetyWindow then
+            r, g, b, a = getColor(cfg.melee.weaveColor, NHC.defaults.timers.melee.weaveColor)
             label = remaining <= 0 and "WEAVE READY" or ("WEAVE " .. NHC:FormatTime(remaining) .. "s")
         elseif rangedRemaining <= 0.45 then
-            meleeBar:SetBarColor(0.95, 0.25, 0.15, 0.95)
+            r, g, b, a = getColor(cfg.melee.dangerColor, NHC.defaults.timers.melee.dangerColor)
             label = rangedRemaining <= 0 and "RANGED READY" or ("RANGED " .. NHC:FormatTime(rangedRemaining) .. "s")
-        else
-            meleeBar:SetBarColor(0.9, 0.6, 0.15, 0.92)
         end
-    else
-        meleeBar:SetBarColor(0.9, 0.6, 0.15, 0.92)
     end
 
-    meleeBar.title:SetText("Melee Auto")
+    if cfg.showReadyState == false and label == "READY" then
+        label = ""
+    end
+
+    meleeBar:SetBarColor(r, g, b, a)
+    meleeBar.title:SetText(cfg.melee.title or "Melee Auto")
     meleeBar:SetBarValue(remaining, melee.duration, label)
     showOrHideBar(meleeBar, true)
 end
@@ -444,14 +533,42 @@ local function onEvent(_, event, ...)
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         onSpellSucceeded(...)
     elseif event == "PLAYER_REGEN_ENABLED" then
-        if NHC.db.timers.hideOutOfCombat then
+        if getTimerSettings().hideOutOfCombat then
             clearMeleeCycle()
             clearRangedCycle()
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
         playerGUID = UnitGUID("player")
         updateActiveDurations()
+        applyTimerLayout()
     end
+end
+
+local function createTimerFrames()
+    if timerGroup then
+        return
+    end
+
+    local cfg = getTimerSettings()
+    timerGroup = CreateFrame("Frame", "NerdyHunterCompanion_TimerGroup", UIParent)
+    timerGroup:SetFrameStrata("HIGH")
+    NHC:RestoreFramePosition(timerGroup, "TimerGroup", { point = "CENTER", x = 0, y = -135, w = (cfg.width or 230), h = ((cfg.height or 18) * 2 + (cfg.spacing or 6)) })
+
+    timerGroup.NHC_LockText = timerGroup:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    timerGroup.NHC_LockText:SetPoint("TOPRIGHT", timerGroup, "TOPRIGHT", -4, 12)
+    timerGroup.NHC_LockText:SetTextColor(1, 0.82, 0.2)
+    timerGroup.NHC_LockText:SetText("drag timers")
+    NHC:RegisterMovableFrame("TimerGroup", timerGroup)
+
+    rangedBar = NHC:CreateBarFrame("RangedAutoTimer", "Ranged Auto", { parent = timerGroup, skipRegister = true, skipRestore = true, point = "CENTER", x = 0, y = 0, w = 230, h = 18 })
+    meleeBar = NHC:CreateBarFrame("MeleeAutoTimer", "Melee Auto", { parent = timerGroup, skipRegister = true, skipRestore = true, point = "CENTER", x = 0, y = 0, w = 230, h = 18 })
+
+    applyTimerLayout()
+end
+
+function M:ApplySettings()
+    applyTimerLayout()
+    onUpdate()
 end
 
 function M:OnEnable()
@@ -460,8 +577,7 @@ function M:OnEnable()
 
     if not frame then
         frame = CreateFrame("Frame")
-        rangedBar = NHC:CreateBarFrame("RangedAutoTimer", "Ranged Auto", { point = "CENTER", x = 0, y = -120, w = 230, h = 18 })
-        meleeBar = NHC:CreateBarFrame("MeleeAutoTimer", "Melee Auto", { point = "CENTER", x = 0, y = -145, w = 230, h = 18 })
+        createTimerFrames()
     end
 
     frame:SetScript("OnEvent", onEvent)
@@ -478,6 +594,8 @@ function M:OnEnable()
     frame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 
     updateActiveDurations()
+    applyTimerLayout()
+    if timerGroup then timerGroup:Show() end
     rangedBar:Show()
     meleeBar:Show()
 end
@@ -488,25 +606,24 @@ function M:OnDisable()
         frame:SetScript("OnUpdate", nil)
         frame:UnregisterAllEvents()
     end
-    if rangedBar then rangedBar:Hide() end
-    if meleeBar then meleeBar:Hide() end
+    if timerGroup then timerGroup:Hide() end
 end
 
 function M:OnLock()
+    if timerGroup then timerGroup:NHC_SetUnlocked(false) end
     onUpdate()
 end
 
 function M:OnUnlock()
+    if timerGroup then timerGroup:Show(); timerGroup:NHC_SetUnlocked(true) end
     if rangedBar then rangedBar:Show() end
     if meleeBar then meleeBar:Show() end
 end
 
 function M:OnResetFrames()
-    if rangedBar then
-        NHC:RestoreFramePosition(rangedBar, "RangedAutoTimer", { point = "CENTER", x = 0, y = -120, w = 230, h = 18 })
-    end
-    if meleeBar then
-        NHC:RestoreFramePosition(meleeBar, "MeleeAutoTimer", { point = "CENTER", x = 0, y = -145, w = 230, h = 18 })
+    if timerGroup then
+        NHC:RestoreFramePosition(timerGroup, "TimerGroup", { point = "CENTER", x = 0, y = -135, w = 230, h = 42 })
+        applyTimerLayout()
     end
 end
 
@@ -532,8 +649,9 @@ function M:IsMeleeWeaveReady()
     local currentTime = now()
     local meleeRemaining = melee.nextAt - currentTime
     local rangedRemaining = ranged.nextAt - currentTime
-    return meleeRemaining <= NHC.db.timers.meleeWeaveReadyWindow
-        and rangedRemaining >= NHC.db.timers.meleeWeaveSafetyWindow
+    local cfg = getTimerSettings()
+    return meleeRemaining <= cfg.meleeWeaveReadyWindow
+        and rangedRemaining >= cfg.meleeWeaveSafetyWindow
 end
 
 function NHC:GetRangedAutoRemaining()
@@ -559,6 +677,7 @@ end
 
 function M:Test()
     refreshSpellNames()
+    if timerGroup then timerGroup:Show() end
     startRangedSwing(now(), "test")
     startMeleeSwing(now(), "test")
     melee.nextAt = now() + 0.35

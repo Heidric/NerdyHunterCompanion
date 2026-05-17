@@ -12,6 +12,9 @@ NHC.defaults = {
         TrueshotAuraAlarm = true,
     },
     frames = {},
+    launcher = {
+        visible = true,
+    },
     timers = {
         rangedVisible = true,
         meleeVisible = true,
@@ -19,6 +22,34 @@ NHC.defaults = {
         meleeWeaveSafetyWindow = 1.15,
         rangedCombatLogFallbackWindow = 0.75,
         hideOutOfCombat = true,
+
+        layout = "STACKED", -- STACKED, ROW, CENTERED
+        fillStyle = "REMAINING", -- REMAINING, ELAPSED
+        width = 230,
+        height = 18,
+        spacing = 6,
+        scale = 1.0,
+        alpha = 1.0,
+        backgroundAlpha = 0.68,
+        fontSize = 10,
+        showTitles = true,
+        showValues = true,
+        showReadyState = true,
+        showUnlockedBackdrop = true,
+
+        ranged = {
+            title = "Ranged Auto",
+            color = { 0.15, 0.55, 0.95, 0.92 },
+            readyColor = { 0.15, 0.55, 0.95, 0.92 },
+            fillDirection = "LEFT_TO_RIGHT", -- LEFT_TO_RIGHT, RIGHT_TO_LEFT
+        },
+        melee = {
+            title = "Melee Auto",
+            color = { 0.90, 0.60, 0.15, 0.92 },
+            weaveColor = { 0.10, 0.85, 0.20, 0.95 },
+            dangerColor = { 0.95, 0.25, 0.15, 0.95 },
+            fillDirection = "LEFT_TO_RIGHT",
+        },
     },
     castbar = {
         trackAllPlayerCasts = false,

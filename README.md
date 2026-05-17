@@ -9,11 +9,10 @@ Brought to the community by the Nerds of a Feather guild.
 - Ranged Auto Shot timer.
 - Separate melee auto-attack timer for melee weaving.
 - Castbar for Aimed Shot, Multi-Shot, and Steady Shot.
-- Aspect tracker with "No Aspect" and optional "Cheetah/Pack while in combat" warning.
+- Aspect tracker with "No Aspect" and optional "Cheetah while in combat" warning.
 - Range indicator.
 - Tranquilizing Shot announcer.
 - Trueshot Aura missing warning.
-- Movable frames with slash commands and Interface Options panel.
 
 ## Commands
 

@@ -1,8 +1,8 @@
 ## Interface: 30300
 ## Title: NerdyHunterCompanion - Hunter Tools
-## Notes: Hunter timers and utility addon. Provided by Nerds of a Feather.
+## Notes: 3.3.5 hunter timers and utility frames. Provided by Nerds of a Feather.
 ## Author: Ravenhost
-## Version: 0.2.0
+## Version: 0.3.0
 ## SavedVariables: NerdyHCDB
 
 Core.lua

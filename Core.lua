@@ -2,7 +2,7 @@ NerdyHunterCompanion = NerdyHunterCompanion or {}
 
 local NHC = NerdyHunterCompanion
 NHC.name = "NerdyHunterCompanion"
-NHC.version = "0.2.0"
+NHC.version = "0.3.0"
 NHC.modules = NHC.modules or {}
 NHC.moduleOrder = NHC.moduleOrder or {}
 NHC.frames = NHC.frames or {}
@@ -137,12 +137,17 @@ function NHC:OnLogin()
     self:BuildSpellCache()
     self:RegisterSlashCommands()
 
-    if self.BuildOptionsPanel then
+    if self.BuildOptionsWindow then
+        self:BuildOptionsWindow()
+    elseif self.BuildOptionsPanel then
         self:BuildOptionsPanel()
     end
 
     if self.isHunter then
         self:ApplyModuleStates()
+        if self.RefreshAspectFlash then
+            self:RefreshAspectFlash()
+        end
     else
         self:Print("Loaded, but hunter modules are disabled for non-hunter characters.", 1, 0.75, 0.25)
     end
